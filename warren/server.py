@@ -116,7 +116,7 @@ main{padding:18px;max-width:1100px}#map{display:none;height:calc(100vh - 58px);w
 </style></head><body>
 <header><h1>Warren<span>where the rabbit holes go</span></h1>
 <nav><button data-v="trail">Trail</button><button data-v="map">Map</button><button data-v="now">Now</button><button data-v="ahead">Ahead</button></nav>
-<div class="right"><span id="st"></span><button class="btn" id="rf">Refresh</button></div></header>
+<div class="right"><input id="gq" type="search" placeholder="Search…" aria-label="Search your prompts" style="background:#23262d;color:var(--text);border:1px solid #555;border-radius:6px;padding:6px 10px;font:inherit;width:200px"><span id="st"></span><button class="btn" id="rf">Refresh</button></div></header>
 <main id="main"></main><iframe id="map"></iframe>
 <script>
 let S = null, V = localStorage.getItem("warren-view") || "trail", shownAt = 0;
@@ -176,6 +176,8 @@ function calendar(items){ const t = new Date(); t.setHours(0, 0, 0, 0); const by
       h += `<div class="${key === t.toDateString() ? "today" : ""} ${win[key] ? "win" : ""}">${n}${(by[key] || []).map(x => `<span class="ev" title="${esc(x.name)}: every ~${x.typical} days, ±${x.spread} days">${esc(x.name)}</span>`).join("")}</div>`; }
     h += "</div></div>"; }
   return h + "</div>"; }
+$("#gq").onkeydown = e => { if (e.key !== "Enter") return; const q = $("#gq").value.trim(); if (!q) return; show("map"); const f = $("#map");
+  if (f.contentWindow && f.contentWindow.runSearch) f.contentWindow.runSearch(q); else { f.src = "/map#q=" + encodeURIComponent(q); f.dataset.loaded = 1; } };
 show(V); again(0);
 </script></body></html>"""
 

@@ -755,9 +755,13 @@ h1{font-size:16px;margin:0 0 4px}.sub{color:#b8b8b8;font-size:12px;margin-bottom
 .p{padding:8px 10px;border-radius:6px;background:#1e2127;margin:0 0 8px;border-left:4px solid;white-space:pre-wrap;word-break:break-word}
 .p .w{color:#b8b8b8;font-size:12px;display:block;margin-bottom:3px}.p.on{outline:2px solid #fff}
 .tag{font-size:11px;padding:0 5px;border-radius:3px;background:#333;margin-left:4px}
+#q{width:100%;box-sizing:border-box;background:#1e2127;color:#e8e8e8;border:1px solid #555;border-radius:6px;padding:7px 10px;font:inherit;margin:0 0 8px}#q:focus{outline:2px solid #7fb3ff}
+mark{background:#f2b25c;color:#14161a;border-radius:2px;padding:0 1px}.res{cursor:pointer}.res:hover{background:#262a31}
+#g.searching circle:not(.m),#g.searching text:not(.m){opacity:.12}
 svg text{fill:#e8e8e8;font-size:12px;paint-order:stroke;stroke:#14161a;stroke-width:4px}
 </style></head><body>
 <div id="tree"><h1>__TITLE__</h1>
+<input id="q" type="search" placeholder="Search everything you typed (press /)" aria-label="Search your prompts">
 <div class="views"><button id="vm">By month</button><button id="vt">Tree</button><button id="ord" title="Flip the month order"></button><button id="srt" title="Sort threads by size or by when you last touched them"></button></div>
 <div id="tv"><div class="sub">Each line is a thread; indented threads branched off the one above.
 Click one to read it. ↩ = times you came back to it. ▾ folds a branch.</div><div id="t"></div></div>
@@ -859,6 +863,30 @@ P.forEach((p, i) => {
   s += `<text x="${x(p.thread) + 12}" y="${y(i) + 4}" data-i="${i}" style="cursor:pointer">${pre}<tspan data-i="${i}">${esc(one.length > 70 ? one.slice(0, 70) + "…" : one)}</tspan></text>`; });
 g.innerHTML = s;
 g.onclick = e => { const i = e.target.dataset?.i; if (i !== undefined) showThread(P[+i].thread, +i); };
+// search: every word must appear (any order, any case); newest first; the timeline dims everything else
+const qbox = document.getElementById("q"), LOW = P.map(p => p.show.toLowerCase());
+function hl(text, terms){ let h = esc(text); terms.forEach(t => { const e = esc(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); h = h.replace(new RegExp("(" + e + ")", "gi"), "<mark>$1</mark>"); }); return h; }
+function snippet(text, terms){ const low = text.toLowerCase(); let at = Math.min(...terms.map(t => { const k = low.indexOf(t); return k < 0 ? 1e9 : k; }));
+  if (text.length <= 320) return text; at = Math.max(0, at - 120); return (at ? "…" : "") + text.slice(at, at + 320) + (at + 320 < text.length ? "…" : ""); }
+function runSearch(q){ q = (q || "").trim(); if (qbox.value !== q) qbox.value = q;
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean), marks = g.querySelectorAll("[data-i]");
+  if (!terms.length){ g.classList.remove("searching"); marks.forEach(el => el.classList.remove("m"));
+    document.getElementById("read").innerHTML = '<div class="sub">Click a dot or a thread.</div>'; return; }
+  const hits = []; LOW.forEach((s, i) => { if (terms.every(t => s.includes(t))) hits.push(i); });
+  const set = new Set(hits); g.classList.add("searching"); marks.forEach(el => el.classList.toggle("m", set.has(+el.dataset.i)));
+  const ths = T.filter(t => terms.every(w => t.name.toLowerCase().includes(w)));
+  let h = `<h1>${hits.length} prompt${hits.length === 1 ? "" : "s"} match “${esc(q)}”</h1><div class="sub">Newest first. Click one to open its thread there. Clear the box to go back.</div>`;
+  if (ths.length) h += `<div class="sub">Threads named like it: ${ths.map(t => `<a href="#" onclick="showThread(${t.id});return false" style="color:${C(t.id)}">${esc(t.name)}</a>`).join(" · ")}</div>`;
+  hits.slice().reverse().slice(0, 300).forEach(i => { const p = P[i];
+    h += `<div class="p res" style="border-color:${C(p.thread)}" onclick="showThread(${p.thread}, ${i}, true)"><span class="w">${p.when} · ${esc(T[p.thread].name)}</span>${hl(snippet(p.show, terms), terms)}</div>`; });
+  if (hits.length > 300) h += `<div class="sub">…and ${hits.length - 300} older. Add a word to narrow it.</div>`;
+  document.getElementById("read").innerHTML = h; document.getElementById("read").scrollTop = 0;
+  if (hits.length){ const tm = document.getElementById("time"); tm.scrollTop = Math.max(0, Y0 + ROW * hits[hits.length - 1] - tm.clientHeight / 2); } }
+window.runSearch = runSearch;
+let qt; qbox.oninput = () => { clearTimeout(qt); qt = setTimeout(() => runSearch(qbox.value), 180); };
+qbox.onkeydown = e => { if (e.key === "Escape"){ qbox.value = ""; runSearch(""); } };
+addEventListener("keydown", e => { if (e.key === "/" && document.activeElement !== qbox){ e.preventDefault(); qbox.focus(); } });
+if (location.hash.startsWith("#q=")) runSearch(decodeURIComponent(location.hash.slice(3)));
 function showThread(id, focus, jump){
   document.querySelectorAll(".th").forEach(r => r.classList.toggle("on", +r.dataset.id === id));
   const th = T[id], par = th.parent !== null ? T[th.parent] : null;
